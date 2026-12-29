@@ -1,0 +1,245 @@
+# Lesson 4: Build Your First Complete LangGraph Application
+
+## 1. Objective
+
+Build an Order Support Agent using LangGraph.
+
+The application receives a customer's order enquiry, identifies the order ID, fetches order details, checks payment status, and generates a response.
+
+## 2. Workflow architecture
+
+```text
+START
+  |
+  v
+understand_query
+  |
+  v
+fetch_order
+  |
+  v
+check_payment
+  |
+  v
+generate_response
+  |
+  v
+END
+```
+
+## 3. State definition
+
+```python
+from typing import TypedDict
+
+class OrderSupportState(TypedDict):
+    customer_question: str
+    order_id: str
+    order_status: str
+    payment_status: str
+    response: str
+```
+
+State is shared between all nodes.
+
+## 4. Simulated database
+
+```python
+ORDERS_DB = {
+    "ORD1001": {
+        "order_status": "shipped",
+        "payment_status": "completed"
+    },
+    "ORD1002": {
+        "order_status": "processing",
+        "payment_status": "completed"
+    },
+    "ORD1003": {
+        "order_status": "pending",
+        "payment_status": "pending"
+    }
+}
+```
+
+This dictionary simulates an orders database.
+
+## 5. Node implementation
+
+### Node 1: understand_query
+
+Identifies the order ID from the customer's question.
+
+```python
+def understand_query(state: OrderSupportState):
+    question = state["customer_question"]
+
+    order_id = ""
+
+    for word in question.split():
+        if word.startswith("ORD"):
+            order_id = word.strip(".,!?")
+
+    return {
+        "order_id": order_id
+    }
+```
+
+### Node 2: fetch_order
+
+Retrieves the order status.
+
+```python
+def fetch_order(state: OrderSupportState):
+    order = ORDERS_DB.get(state["order_id"])
+
+    if not order:
+        return {
+            "order_status": "not_found",
+            "payment_status": "unknown"
+        }
+
+    return {
+        "order_status": order["order_status"]
+    }
+```
+
+### Node 3: check_payment
+
+Retrieves payment status.
+
+```python
+def check_payment(state: OrderSupportState):
+    order = ORDERS_DB.get(state["order_id"])
+
+    if not order:
+        return {
+            "payment_status": "unknown"
+        }
+
+    return {
+        "payment_status": order["payment_status"]
+    }
+```
+
+### Node 4: generate_response
+
+Generates the customer response.
+
+```python
+def generate_response(state: OrderSupportState):
+    order_id = state["order_id"]
+    order_status = state["order_status"]
+    payment_status = state["payment_status"]
+
+    if order_status == "not_found":
+        response = f"Sorry, we couldn't find order {order_id}."
+
+    else:
+        response = (
+            f"Your order {order_id} is currently "
+            f"{order_status}. "
+            f"Your payment status is {payment_status}."
+        )
+
+    return {
+        "response": response
+    }
+```
+
+## 6. Graph creation and execution
+
+```python
+from langgraph.graph import StateGraph, START, END
+
+builder = StateGraph(OrderSupportState)
+
+builder.add_node("understand_query", understand_query)
+builder.add_node("fetch_order", fetch_order)
+builder.add_node("check_payment", check_payment)
+builder.add_node("generate_response", generate_response)
+
+builder.add_edge(START, "understand_query")
+builder.add_edge("understand_query", "fetch_order")
+builder.add_edge("fetch_order", "check_payment")
+builder.add_edge("check_payment", "generate_response")
+builder.add_edge("generate_response", END)
+
+graph = builder.compile()
+
+result = graph.invoke({
+    "customer_question": "Where is my order ORD1001?",
+    "order_id": "",
+    "order_status": "",
+    "payment_status": "",
+    "response": ""
+})
+
+print(result["response"])
+```
+
+## 7. Expected output
+
+```text
+Your order ORD1001 is currently shipped.
+Your payment status is completed.
+```
+
+## 8. State updates
+
+| Node | Updated field | Example value |
+|---|---|---|
+| `understand_query` | `order_id` | `ORD1001` |
+| `fetch_order` | `order_status` | `shipped` |
+| `check_payment` | `payment_status` | `completed` |
+| `generate_response` | `response` | Customer-friendly message |
+
+Each node returns a partial state update. LangGraph merges it into the existing state.
+
+## 9. Graph visualization
+
+```python
+print(graph.get_graph().draw_mermaid())
+```
+
+This generates a Mermaid representation of the graph.
+
+## 10. Real-world architecture
+
+A LangGraph application can be integrated into a backend architecture:
+
+1. Angular handles the frontend.
+2. Node.js/NestJS handles API requests.
+3. Python LangGraph executes AI workflows.
+4. PostgreSQL stores application data.
+5. External APIs provide payment and delivery information.
+
+## 11. Best practices
+
+1. Keep each node responsible for one operation.
+2. Maintain a clear state schema.
+3. Return only the fields that need updating.
+4. Separate database access from response generation.
+5. Validate customer inputs.
+6. Handle missing records and API failures.
+7. Protect sensitive information.
+8. Keep the graph workflow separate from frontend and backend business logic.
+
+## 12. Key takeaways
+
+- Built a complete multi-node LangGraph application.
+- Understood how nodes communicate through shared state.
+- Learned how to simulate database operations.
+- Connected multiple nodes using edges.
+- Executed the graph using `invoke()`.
+- Visualized the workflow using Mermaid.
+- Understood how LangGraph can integrate with a real backend architecture.
+
+## 13. Exercises
+
+1. Add a new order `ORD1004` with status `delivered`.
+2. Add a new state field called `customer_name`.
+3. Update the final response to include the customer's name.
+4. Handle a customer question that does not contain an order ID.
+5. Add a new node called `check_delivery` to retrieve delivery information.
+6. Test all four order scenarios.
+
