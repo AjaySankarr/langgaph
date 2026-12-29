@@ -1,0 +1,261 @@
+# Lesson 2: LangGraph Architecture — State, Nodes, and Edges
+
+## 1. Introduction
+
+LangGraph uses a graph-based architecture to organize AI workflows.
+
+The three fundamental concepts are:
+
+- State
+- Nodes
+- Edges
+
+`StateGraph` is used to define a graph using a state schema.
+
+## 2. StateGraph
+
+`StateGraph` is the graph builder provided by LangGraph.
+
+Example:
+
+```python
+from typing import TypedDict
+from langgraph.graph import StateGraph, START, END
+
+class OrderState(TypedDict):
+    order_id: str
+    payment_status: str
+    order_status: str
+    response: str
+
+builder = StateGraph(OrderState)
+```
+
+Important points:
+
+- `OrderState` defines the state structure.
+- `StateGraph(OrderState)` creates a graph builder.
+- `builder` is used to register nodes and edges.
+- Creating a graph builder does not execute the workflow.
+
+## 3. Nodes
+
+A node is an individual processing step in a graph.
+
+Examples:
+
+- Fetching order information.
+- Calling an external API.
+- Checking payment status.
+- Validating user input.
+- Calling an LLM.
+
+Example:
+
+```python
+def fetch_order(state: OrderState):
+    print(state["order_id"])
+
+    return {
+        "order_status": "confirmed"
+    }
+```
+
+A node receives the current state and returns a state update.
+
+## 4. Edges
+
+Edges define the execution flow between nodes.
+
+Example:
+
+```python
+builder.add_edge(START, "fetch_order")
+
+builder.add_edge("fetch_order", "check_payment")
+
+builder.add_edge("check_payment", "generate_response")
+
+builder.add_edge("generate_response", END)
+```
+
+Explanation:
+
+- `START`: Entry point.
+- `END`: Completion point.
+- `add_edge()`: Connects graph nodes.
+
+## 5. State management
+
+State stores information shared across graph execution.
+
+Example:
+
+Initial state:
+
+```python
+{
+    "order_id": "ORD123",
+    "payment_status": "",
+    "order_status": "",
+    "response": ""
+}
+```
+
+After `fetch_order`:
+
+```python
+{
+    "order_status": "confirmed"
+}
+```
+
+After `check_payment`:
+
+```python
+{
+    "payment_status": "completed"
+}
+```
+
+After `generate_response`:
+
+```python
+{
+    "response": "Your order ORD123 is confirmed."
+}
+```
+
+LangGraph applies each node's partial update to the existing state.
+
+A node does not normally need to return the complete state.
+
+## 6. Complete workflow implementation
+
+```python
+from typing import TypedDict
+from langgraph.graph import StateGraph, START, END
+
+class OrderState(TypedDict):
+    order_id: str
+    payment_status: str
+    order_status: str
+    response: str
+
+
+def fetch_order(state: OrderState):
+    return {
+        "order_status": "confirmed"
+    }
+
+
+def check_payment(state: OrderState):
+    return {
+        "payment_status": "completed"
+    }
+
+
+def generate_response(state: OrderState):
+    return {
+        "response": (
+            f"Your order {state['order_id']} is "
+            f"{state['order_status']} and payment is "
+            f"{state['payment_status']}."
+        )
+    }
+
+
+builder = StateGraph(OrderState)
+
+builder.add_node("fetch_order", fetch_order)
+builder.add_node("check_payment", check_payment)
+builder.add_node("generate_response", generate_response)
+
+builder.add_edge(START, "fetch_order")
+builder.add_edge("fetch_order", "check_payment")
+builder.add_edge("check_payment", "generate_response")
+builder.add_edge("generate_response", END)
+
+graph = builder.compile()
+
+result = graph.invoke({
+    "order_id": "ORD123",
+    "payment_status": "",
+    "order_status": "",
+    "response": ""
+})
+
+print(result)
+```
+
+## 7. Important methods
+
+|                  | Method                             | Purpose |
+| ---------------- | ---------------------------------- | ------- |
+| `StateGraph()`   | Creates a graph builder            |         |
+| `add_node()`     | Registers a node                   |         |
+| `add_edge()`     | Connects two nodes                 |         |
+| `compile()`      | Prepares the graph for execution   |         |
+| `invoke()`       | Executes the compiled graph        |         |
+| `get_graph()`    | Retrieves the graph representation |         |
+| `draw_mermaid()` | Generates a Mermaid graph diagram  |         |
+
+## 8. Visualizing a graph
+
+```python
+print(graph.get_graph().draw_mermaid())
+```
+
+For PNG output:
+
+```python
+png_data = graph.get_graph().draw_mermaid_png()
+
+with open("order_graph.png", "wb") as file:
+    file.write(png_data)
+```
+
+The PNG rendering may require additional rendering dependencies.
+
+## 9. Best practices
+
+1. Keep each node responsible for one clear operation.
+2. Return partial state updates instead of unnecessarily returning the entire state.
+3. Avoid mutating the input state directly.
+4. Use meaningful node names.
+5. Keep database and API operations in appropriately separated nodes.
+6. Use a clear state schema.
+7. Remember that `TypedDict` provides type hints but does not perform runtime validation.
+
+## 10. Key takeaways
+
+- `StateGraph` defines a graph using a state schema.
+- Nodes perform individual operations.
+- Edges define execution flow.
+- State carries information between nodes.
+- Nodes can return partial state updates.
+- `START` defines the entry point.
+- `END` defines the completion point.
+- `compile()` prepares the graph.
+- `invoke()` executes the graph.
+
+## 11. Exercises
+
+Build a user registration workflow using three nodes:
+
+1. `validate_user`
+2. `create_user`
+3. `generate_response`
+
+State fields:
+
+- `name`
+- `email`
+- `is_valid`
+- `user_id`
+- `response`
+
+Expected response:
+
+`User Santhosh registered successfully.`
+

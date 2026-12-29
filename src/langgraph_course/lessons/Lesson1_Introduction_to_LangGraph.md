@@ -22,7 +22,7 @@ A customer asks:
 
 The application may need to:
 
-1. Understand the customer's question.
+1.                   
 2. Identify the transaction ID.
 3. Fetch transaction details from PostgreSQL.
 4. Check the payment provider's status.
